@@ -117,3 +117,15 @@ migraciones por separado antes de publicar. El token Bearer expira en una hora;
 para conservar sesiones entre instancias y reinicios en producción, configure un
 almacén persistente y compartido de claves de ASP.NET Core Data Protection.
 No registre contraseñas ni tokens en evidencias o logs.
+
+
+## Preparación local de TB2
+
+La documentación interactiva está en `/swagger/index.html` y consume `/openapi/v1.json`. En Swagger, utilice Authorize con el token Bearer opaco obtenido al iniciar sesión. Los ejemplos usan datos ficticios y requieren reemplazar identificadores y contraseñas antes de ejecutar una secuencia nueva. No son credenciales de producción.
+
+- Unitarias: `dotnet test tests/FleetProof.UnitTests/FleetProof.UnitTests.csproj`. Cubren elegibilidad de planes, aislamiento y traducción del ACL. El proveedor InMemory solo se usa en estas pruebas; PostgreSQL sigue siendo la base del producto.
+- Integración: `FLEETPROOF_TEST_API=http://127.0.0.1:5081/api/v1 node scripts/smoke.mjs`, exclusivamente contra PostgreSQL local desechable.
+- Ejemplos por operación: `FLEETPROOF_TEST_API=http://127.0.0.1:5081/api/v1 node scripts/capture-api-contract.mjs`. Crea una cuenta temporal y la elimina al terminar; guarda respuestas sin tokens ni contraseñas en `docs/api-contract-examples.json`.
+- Cuentas de demostración locales: `FLEETPROOF_TEST_API=http://127.0.0.1:5081/api/v1 node scripts/seed-local-demo.mjs`. No admite destinos remotos.
+
+Estos cambios locales no implican una publicación en Render.
