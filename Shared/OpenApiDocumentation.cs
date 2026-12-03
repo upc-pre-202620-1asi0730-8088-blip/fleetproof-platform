@@ -9,7 +9,7 @@ internal static class OpenApiDocumentation
     {
         // Resolve against the documentation origin, preserving HTTPS behind Render.
         document.Servers = [new OpenApiServer { Url = "/" }];
-        document.Info.Version = "1.1.0";
+        document.Info.Version = "2.0.0";
         document.Info.Title = "FleetProof REST API";
         document.Info.Description = "Account-scoped vehicle and fleet services. Payments and vehicle report sources are simulated. Authentication returns an opaque Bearer token, not a JWT. All timestamps are UTC.";
         document.Components ??= new OpenApiComponents();
