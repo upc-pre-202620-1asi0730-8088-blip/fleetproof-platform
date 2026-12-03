@@ -11,11 +11,12 @@ public sealed class VehicleReport : IOwnedDocument
     public string Data { get; set; } = "{}";
 }
 
-internal static class ReportEndpoints
+internal static partial class ReportEndpoints
 {
     internal static void MapReports(this RouteGroupBuilder api)
     {
         var routes = api.MapGroup("/reports").RequireAuthorization();
+        MapConsultations(routes);
         routes.MapGet("", (ClaimsPrincipal principal, FleetProofDb db, CancellationToken ct) =>
             db.List<VehicleReport, Resource>(principal.AccountId(), ct));
         routes.MapPost("", (Resource input, ClaimsPrincipal principal, FleetProofDb db, CancellationToken ct) =>
@@ -53,6 +54,8 @@ internal static class ReportEndpoints
             : new VehicleReport { AccountId = accountId };
         if (row is null) return Results.NotFound();
         var previous = id is null ? null : row.Read<Resource>();
+        if (previous?.ReadyAt is not null && previous.Status != "published")
+            return Results.Conflict(new { message = "Consultation is still processing" });
         if (previous is not null && (previous.VehicleId != input.VehicleId || previous.Plate != plate ||
             previous.ServiceType != input.ServiceType || previous.PaymentStatus != input.PaymentStatus))
             return Results.BadRequest(new { message = "Report identity cannot change" });
@@ -80,7 +83,7 @@ internal static class ReportEndpoints
 
     private sealed record Resource(Guid Id, Guid? VehicleId, string? Plate, string? Status,
         DateTimeOffset? RequestedAt, Finding[]? Findings, string? PaymentStatus, string? ServiceType,
-        string? Make = null, string? Model = null);
+        string? Make = null, string? Model = null, DateTimeOffset? ReadyAt = null);
     private sealed record Finding(string? Source, string? DateChecked, string? Result, string? Summary,
         string? Evidence, bool Simulated);
 }
