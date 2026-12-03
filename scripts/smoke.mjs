@@ -44,7 +44,7 @@ assert.equal((await request('/vehicles', { token: a.token }))[0].site, 'Callao')
 await request('/fleets', { status: 401 });
 await request('/assignments', { status: 401 });
 await request('/fleets', { method: 'POST', token: a.token, body: { name: 'Sin plan' }, status: 403 });
-const active = { service: 'fleet', plan: 'weekly', status: 'active', paymentStatus: 'completed' };
+const active = { audience: 'personal', service: 'fleet', plan: 'weekly', status: 'active', paymentStatus: 'completed' };
 await request('/subscriptions', { method: 'POST', token: a.token, body: { ...active, paymentStatus: 'pending' }, status: 400 });
 const plan = await request('/subscriptions', { method: 'POST', token: a.token, body: active, status: 201 });
 assert.deepEqual(await request('/subscriptions', { token: b.token }), []);
