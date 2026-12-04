@@ -7,7 +7,7 @@ using FleetProof.ReportManagement;
 using FleetProof.VehicleMonitoring;
 using FleetProof.UserManagement;
 using FleetProof.VehicleInformation;
-using FleetProof.VehicleInformation.Infrastructure;
+
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -27,12 +27,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer(
     (document, context, ct) => OpenApiDocumentation.Enrich(document, ct)));
 builder.Services.AddProblemDetails();
-builder.Services.AddMemoryCache();
-builder.Services.AddHttpClient<VpicCatalogAdapter>(client =>
-{
-    client.BaseAddress = new Uri("https://vpic.nhtsa.dot.gov/api/vehicles/");
-    client.Timeout = TimeSpan.FromSeconds(6);
-});
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -77,7 +72,7 @@ api.MapGet("/health", async (FleetProofDb db, CancellationToken cancellation) =>
         : Results.Json(new { status = "unavailable" }, statusCode: 503));
 api.MapAccounts();
 api.MapVehicles();
-api.MapVehicleCatalog();
+
 api.MapFleetManagement();
 api.MapSubscriptions();
 api.MapReports();
