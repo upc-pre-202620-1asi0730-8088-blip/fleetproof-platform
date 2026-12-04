@@ -112,8 +112,9 @@ realiza la asignación y verifica que siga visible tras recargar. Puede indicar
 ## Despliegue
 
 Configure la conexión y los orígenes permitidos mediante secretos del entorno
-(`ConnectionStrings__FleetProof`, `Cors__Origins__0`). Use HTTPS y aplique
-migraciones por separado antes de publicar. El token Bearer expira en una hora;
+(`ConnectionStrings__FleetProof`, `Cors__Origins__0`). Use HTTPS. Aplique migraciones por separado antes de publicar o configure
+`Database__ApplyMigrations=true` para aplicarlas al iniciar el servicio, antes de aceptar solicitudes.
+La migración PaidSubscriptionCoverage añade cinco columnas de cobertura y precio; conserva los datos existentes. El token Bearer expira en una hora;
 para conservar sesiones entre instancias y reinicios en producción, configure un
 almacén persistente y compartido de claves de ASP.NET Core Data Protection.
 No registre contraseñas ni tokens en evidencias o logs.
