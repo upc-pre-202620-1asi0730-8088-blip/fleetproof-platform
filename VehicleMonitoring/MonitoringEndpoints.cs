@@ -116,7 +116,8 @@ internal static class MonitoringEndpoints
 
         // An update locks its monitoring row until the commit. Two requests for the same monitoring
         // run one after the other, so a retry or a late check always sees the latest saved state.
-        await using var transaction = id is null ? null : await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({accountId.ToString()}, 0))", ct);
         if (id is Guid locked)
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT 1 FROM vehicle_monitorings WHERE id = {locked} AND user_id = {accountId} FOR UPDATE", ct);
@@ -124,8 +125,17 @@ internal static class MonitoringEndpoints
             ? await db.Owned<VehicleWatch>(accountId).SingleOrDefaultAsync(x => x.Id == existing, ct)
             : new VehicleWatch { AccountId = accountId, VehicleId = vehicle.Id };
         if (row is null) return Results.NotFound();
+        if (id is null && await db.Owned<VehicleWatch>(accountId).AnyAsync(x => x.VehicleId == vehicle.Id && x.Active, ct))
+            return Results.Conflict(new { message = "Vehicle already monitored" });
+        if (input.Status == "active" && (id is null || !row.Active) &&
+            await db.Owned<VehicleWatch>(accountId).CountAsync(x => x.Active, ct) >=
+                await db.VehicleLimitAsync(accountId, "monitoring", ct))
+            return Results.Json(new { message = "Paid vehicle coverage limit reached" }, statusCode: 403);
         if (row.VehicleId != vehicle.Id) return Results.BadRequest(new { message = "Vehicle cannot change" });
 
+        if (input.Status == "active" && await db.Owned<VehicleWatch>(accountId).CountAsync(x => x.Active, ct) >
+            await db.VehicleLimitAsync(accountId, "monitoring", ct))
+            return Results.Json(new { message = "Pause vehicles exceeding paid coverage" }, statusCode: 403);
         var previous = id is null ? null : row.Read<Watch>();
         var now = DateTimeOffset.UtcNow;
 
@@ -183,6 +193,8 @@ internal static class MonitoringEndpoints
     {
         var accountId = principal.AccountId();
         if (!await db.HasPlan(accountId, "monitoring", ct)) return SubscriptionEndpoints.PlanRequired();
+        if (await db.Owned<VehicleWatch>(accountId).CountAsync(x => x.Active, ct) > await db.VehicleLimitAsync(accountId, "monitoring", ct))
+            return Results.Json(new { message = "Pause vehicles exceeding paid coverage" }, statusCode: 403);
         var watch = await db.Owned<VehicleWatch>(accountId).AsNoTracking().SingleOrDefaultAsync(
             x => x.Id == input.MonitoringId && x.VehicleId == input.VehicleId && x.Active, ct);
         if (watch is null) return Results.NotFound();
