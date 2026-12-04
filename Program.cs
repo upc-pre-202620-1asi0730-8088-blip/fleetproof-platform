@@ -75,4 +75,9 @@ api.MapSubscriptions();
 api.MapReports();
 api.MapCases();
 api.MapMonitoring();
+if (builder.Configuration.GetValue<bool>("Database:ApplyMigrations"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<FleetProofDb>().Database.MigrateAsync();
+}
 app.Run();
