@@ -24,6 +24,8 @@ builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme)
     .AddBearerToken(options => options.BearerTokenExpiration = TimeSpan.FromHours(1));
 builder.Services.AddAuthorization();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<QuickChartQr>(client => client.Timeout = TimeSpan.FromSeconds(6));
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer(
     (document, context, ct) => OpenApiDocumentation.Enrich(document, ct)));
 builder.Services.AddProblemDetails();
@@ -65,6 +67,7 @@ api.MapGet("/health", async (FleetProofDb db, CancellationToken cancellation) =>
     await db.Database.CanConnectAsync(cancellation)
         ? Results.Ok(new { status = "ok" })
         : Results.Json(new { status = "unavailable" }, statusCode: 503));
+api.MapSimulationQr();
 api.MapAccounts();
 api.MapVehicles();
 api.MapFleetManagement();
