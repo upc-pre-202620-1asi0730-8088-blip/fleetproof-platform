@@ -144,6 +144,10 @@ namespace FleetProof.Api.Migrations
                         .HasDefaultValue("business")
                         .HasColumnName("audience");
 
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
                     b.Property<string>("PaymentStatus")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -162,11 +166,29 @@ namespace FleetProof.Api.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("service");
 
+                    b.Property<DateTime?>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("status");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("total_amount");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<int>("VehicleLimit")
+                        .HasColumnType("integer")
+                        .HasColumnName("vehicle_limit");
 
                     b.HasKey("Id");
 

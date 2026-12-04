@@ -7,7 +7,6 @@ using FleetProof.ReportManagement;
 using FleetProof.VehicleMonitoring;
 using FleetProof.UserManagement;
 using FleetProof.VehicleInformation;
-using FleetProof.VehicleInformation.Infrastructure;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -19,27 +18,20 @@ var connectionString = builder.Configuration.GetConnectionString("FleetProof")
 
 builder.Services.AddDbContext<FleetProofDb>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<ISubscriptionAccessQuery, SubscriptionAccessQuery>();
+builder.Services.AddScoped<IReportVehicleRegistration, ReportVehicleRegistration>();
 builder.Services.AddScoped<IFleetEntitlements, SubscriptionEntitlementsAdapter>();
 builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme)
     .AddBearerToken(options => options.BearerTokenExpiration = TimeSpan.FromHours(1));
 builder.Services.AddAuthorization();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<QuickChartQr>(client => client.Timeout = TimeSpan.FromSeconds(6));
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer(
     (document, context, ct) => OpenApiDocumentation.Enrich(document, ct)));
 builder.Services.AddProblemDetails();
-builder.Services.AddMemoryCache();
-builder.Services.AddHttpClient<VpicCatalogAdapter>(client =>
-{
-    client.BaseAddress = new Uri("https://vpic.nhtsa.dot.gov/api/vehicles/");
-    client.Timeout = TimeSpan.FromSeconds(6);
-});
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("catalog", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-            ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
     options.AddPolicy("authentication", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
@@ -75,12 +67,17 @@ api.MapGet("/health", async (FleetProofDb db, CancellationToken cancellation) =>
     await db.Database.CanConnectAsync(cancellation)
         ? Results.Ok(new { status = "ok" })
         : Results.Json(new { status = "unavailable" }, statusCode: 503));
+api.MapSimulationQr();
 api.MapAccounts();
 api.MapVehicles();
-api.MapVehicleCatalog();
 api.MapFleetManagement();
 api.MapSubscriptions();
 api.MapReports();
 api.MapCases();
 api.MapMonitoring();
+if (builder.Configuration.GetValue<bool>("Database:ApplyMigrations"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<FleetProofDb>().Database.MigrateAsync();
+}
 app.Run();

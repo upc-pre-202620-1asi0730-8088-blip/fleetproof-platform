@@ -1,6 +1,6 @@
 # FleetProof Web Services
 
-Backend real de FleetProof para AV2: ASP.NET Core, EF Core y PostgreSQL. Esta
+Backend de FleetProof: ASP.NET Core, EF Core y PostgreSQL. Esta
 versión implementa flujos locales en los seis contextos del mapa de FleetProof.
 Los pagos y las fuentes del reporte son simulados; no consulta sistemas externos
 ni ejecuta trabajos periódicos en segundo plano.
@@ -24,7 +24,7 @@ Suscripciones a un permiso de gestión. Suscripciones conserva la evaluación
 del plan y del estado de pago. El adaptador funciona dentro del proceso, sin
 HTTP interno ni acceso directo a la tabla de suscripciones desde Flotas.
 Sin permiso, los POST existentes de flotas y asignaciones devuelven 403;
-las consultas siguen disponibles. Monitoreo no cambia en este incremento.
+las consultas siguen disponibles. Monitoreo también comprueba la cobertura de la suscripción antes de activar el seguimiento.
 
 Vue genera un QR de Taypi de demostración al abrir el diálogo del plan.
 El QR contiene datos no pagables, no llama a Taypi y no solicita datos
@@ -112,8 +112,9 @@ realiza la asignación y verifica que siga visible tras recargar. Puede indicar
 ## Despliegue
 
 Configure la conexión y los orígenes permitidos mediante secretos del entorno
-(`ConnectionStrings__FleetProof`, `Cors__Origins__0`). Use HTTPS y aplique
-migraciones por separado antes de publicar. El token Bearer expira en una hora;
+(`ConnectionStrings__FleetProof`, `Cors__Origins__0`). Use HTTPS. Aplique migraciones por separado antes de publicar o configure
+`Database__ApplyMigrations=true` para aplicarlas al iniciar el servicio, antes de aceptar solicitudes.
+La migración PaidSubscriptionCoverage añade cinco columnas de cobertura y precio; conserva los datos existentes. El token Bearer expira en una hora;
 para conservar sesiones entre instancias y reinicios en producción, configure un
 almacén persistente y compartido de claves de ASP.NET Core Data Protection.
 No registre contraseñas ni tokens en evidencias o logs.
@@ -129,3 +130,7 @@ La documentación interactiva está en `/swagger/index.html` y consume `/openapi
 - Cuentas de demostración locales: `FLEETPROOF_TEST_API=http://127.0.0.1:5081/api/v1 node scripts/seed-local-demo.mjs`. No admite destinos remotos.
 
 Estos cambios locales no implican una publicación en Render.
+
+## Catálogo externo
+
+Se retiró NHTSA vPIC por no cubrir consultas de placas peruanas. No existe integración con SUNARP, SAT o MTC. El ACL de Flotas y Suscripciones sigue activo.
