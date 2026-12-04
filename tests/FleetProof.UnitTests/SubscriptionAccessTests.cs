@@ -22,7 +22,7 @@ public sealed class SubscriptionAccessTests
     {
         await using var db = CreateDb();
         var account = Guid.NewGuid();
-        db.Add(new Subscription { AccountId = account, Service = service, Status = status, PaymentStatus = payment });
+        db.Add(new Subscription { AccountId = account, Service = service, Audience = "personal", Status = status, PaymentStatus = payment, StartsAt = DateTime.UtcNow.AddDays(-1), ExpiresAt = DateTime.UtcNow.AddDays(1), VehicleLimit = 1 });
         await db.SaveChangesAsync();
         Assert.Equal(expected, await db.HasPlan(account, requestedService, default));
     }
@@ -56,6 +56,21 @@ public sealed class SubscriptionAccessTests
         Assert.Equal(expected, await acl.CanManageFleetAsync(account, cancellation.Token));
         Assert.Equal(account, query.Account);
         Assert.Equal(cancellation.Token, query.Cancellation);
+    }
+
+
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(5, true)]
+    public async Task BusinessCoverageRequiresFiveOwnedVehicles(int count, bool expected)
+    {
+        await using var db=CreateDb(); var account=Guid.NewGuid();
+        db.Add(new Subscription {AccountId=account, Service="fleet", Audience="business", Status="active", PaymentStatus="completed",StartsAt=DateTime.UtcNow.AddDays(-1),ExpiresAt=DateTime.UtcNow.AddDays(1),VehicleLimit=5});
+        for(var i=0;i<count;i++) db.Add(new FleetProof.VehicleInformation.Vehicle {AccountId=account, Plate=$"ABC-{i:000}", Type="Auto"});
+        // Other accounts' vehicles do not satisfy the minimum.
+        db.Add(new FleetProof.VehicleInformation.Vehicle {AccountId=Guid.NewGuid(),Plate="EXT-999",Type="Auto"});
+        await db.SaveChangesAsync();
+        Assert.Equal(expected,await db.HasPlan(account,"monitoring",default));
     }
 
     private sealed class CoverageQuery(SubscriptionAccess coverage) : ISubscriptionAccessQuery
